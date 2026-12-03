@@ -21,7 +21,8 @@ class Params:
     Ts: float = 0.5            # sampling period [s]
     sigma_e: float = 0.01      # heading measurement noise std [rad] (~0.57 deg)
     q_ship: float = 1e-8       # PSD of white noise on yaw acceleration (model error)
-    q_d: float = 1e-3          # PSD driving the disturbance generator; run_all.py replaces it by design_qd()
+    q_d: float = 1.5891537526050802e-06   # PSD driving the disturbance generator = design.design_qd(Params())
+    #                                        (5 deg rudder-noise rule); tests/test_step3 checks they agree
     k3_over_k2: float = 10.0   # disturbance gain ratio (task: k3 = 10 k2)
     rudder_noise_cap_deg: float = 5.0   # design rule for q_d: std of rudder noise with FF <= cap
     rudder_limit_deg: float = 35.0      # physical rudder limit (saturation demo only)
@@ -99,5 +100,5 @@ def truth_model(p: Params, omega_true: float):
 
 def dop_tf(A, B, C):
     from scipy.signal import ss2tf
-    num, den = ss2tf(A, B, C, np.zeros((C.shape[0], B.shape[1])))
+    num, den = map(np.asarray, ss2tf(A, B, C, np.zeros((C.shape[0], B.shape[1]))))
     return num[0] / den[0], den / den[0]

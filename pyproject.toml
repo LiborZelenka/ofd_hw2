@@ -11,3 +11,11 @@ dependencies = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.pyright]
+ignore = ["hw2b/old"]   # archived original code, kept unchanged
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

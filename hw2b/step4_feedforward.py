@@ -16,7 +16,9 @@ Options used in the report:
 from collections import defaultdict
 
 import numpy as np
-from scipy.optimize import minimize, minimize_scalar
+from typing import cast
+
+from scipy.optimize import OptimizeResult, minimize, minimize_scalar
 
 from .analysis import steady_state
 from .model import Params
@@ -74,8 +76,8 @@ def optimal_ff(p: Params, omega_true: float | None = None, kind: str = "scalar",
         return steady_state(p, om, F, d_amp, noise, omega_model=omega_model)["alpha"]["ms"]
 
     if kind == "scalar":
-        res = minimize_scalar(lambda k: J(ff_vector(k)), bounds=(-5.0, 30.0), method="bounded",
-                              options=dict(xatol=1e-8))
+        res = cast(OptimizeResult, minimize_scalar(lambda k: J(ff_vector(k)), bounds=(-5.0, 30.0),
+                                                   method="bounded", options=dict(xatol=1e-8)))
         return ff_vector(res.x), res.fun
     res = minimize(lambda f: J(ff_vector(*f)), x0=[p.k3_over_k2, 0.0], method="Nelder-Mead",
                    options=dict(xatol=1e-9, fatol=1e-16, maxiter=4000))

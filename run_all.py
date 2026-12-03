@@ -498,7 +498,8 @@ fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="lower center", ncol=2, fo
 ax[1, 0].legend(loc="lower center", bbox_to_anchor=(1.12, 1.16), ncol=2, fontsize=7)
 save(fig, "task5_time")
 
-inn[1.0] = simulate_feedforward(p, wW, F_s, T_end=T5, seed=5)["innov"][mm]
+v_nom = simulate_feedforward(p, wW, F_s, T_end=T5, seed=5)
+inn[1.0] = v_nom["innov"][v_nom["t"] > T_SS]
 fig, ax = plt.subplots(1, 1, figsize=(W * 0.7, 2.1))
 for i, r in enumerate(RATIOS):
     rr = acf(inn[r], 60)

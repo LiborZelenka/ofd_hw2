@@ -96,3 +96,12 @@ def test_larger_q_d_is_faster_but_noisier(p):
         sd.append(np.sqrt(steady_state(pq, p.omega_w, np.zeros(4))["d_hat"]["var"]))
     assert slow[0] > slow[1] > slow[2]
     assert sd[0] < sd[1] < sd[2]
+
+
+def test_default_q_d_is_the_design_value():
+    """Params() must carry the designed q_d, so the step modules give report numbers out of the box.
+    If this fails after changing a parameter, update the q_d default in model.py to design_qd(Params())."""
+    from hw2b.design import design_qd
+    from hw2b.model import Params
+    p0 = Params()
+    assert p0.q_d == pytest.approx(design_qd(p0), rel=1e-9)

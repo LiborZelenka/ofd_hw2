@@ -1,4 +1,6 @@
 """Step 1: parameter choice and the exact discretisation (hw2b/model.py)."""
+from typing import cast
+
 import numpy as np
 import pytest
 from scipy.integrate import quad_vec
@@ -27,7 +29,7 @@ def test_zoh_matches_scipy(p):
     A, B, E = ship_ct(p)
     Bu = np.hstack([B, E])
     Phi, Gam = c2d_zoh(A, Bu, p.Ts)
-    ref = cont2discrete((A, Bu, np.eye(2), np.zeros((2, 2))), p.Ts, method="zoh")
+    ref = cast(tuple, cont2discrete((A, Bu, np.eye(2), np.zeros((2, 2))), p.Ts, method="zoh"))
     assert Phi == pytest.approx(ref[0], abs=1e-14)
     assert Gam == pytest.approx(ref[1], abs=1e-14)
 

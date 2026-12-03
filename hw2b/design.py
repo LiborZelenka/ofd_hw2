@@ -8,6 +8,7 @@ since the worst-case rms heading over {0.7, 1, 1.4} omega_w decreases monotonica
 the optimum under the cap is the largest admissible q_d, i.e. the q_d that hits the cap.
 """
 import dataclasses as dc
+from typing import cast
 
 import numpy as np
 from scipy.optimize import brentq
@@ -17,6 +18,11 @@ from .step4_feedforward import ff_vector, optimal_ff
 from .model import Params
 
 TEST_RATIOS = (0.7, 1.0, 1.4)
+
+
+def root(f, a: float, b: float) -> float:
+    """Root of f in [a, b] (Brent), to 1e-5 in log10 q_d."""
+    return cast(float, brentq(f, a, b, xtol=1e-5))
 
 
 def rudder_noise_sd(p: Params, q_d: float) -> float:
@@ -35,7 +41,7 @@ def worst_rms(p: Params, q_d: float, F=None) -> float:
 def design_qd(p: Params, cap_deg: float | None = None) -> float:
     """Largest q_d whose FF rudder-noise std equals the cap."""
     cap = np.radians(p.rudder_noise_cap_deg if cap_deg is None else cap_deg)
-    lq = brentq(lambda x: rudder_noise_sd(p, 10 ** x) - cap, -10.0, 0.0, xtol=1e-5)
+    lq = root(lambda x: rudder_noise_sd(p, 10 ** x) - cap, -10.0, 0.0)
     return float(10 ** lq)
 
 
@@ -58,4 +64,4 @@ def ff_harm_threshold(p: Params, ratio: float, K_ff: float | None = None) -> flo
     i = last_bad.max()
     if i == len(grid) - 1:
         return np.inf
-    return float(10 ** brentq(harm, grid[i], grid[i + 1], xtol=1e-5))
+    return float(10 ** root(harm, grid[i], grid[i + 1]))

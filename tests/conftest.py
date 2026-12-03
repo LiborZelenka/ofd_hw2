@@ -1,4 +1,4 @@
-"""Shared fixtures. Run the suite with:  uv run --with pytest pytest -q"""
+"""Shared fixtures. Run the suite with:  uv run pytest -q"""
 import dataclasses as dc
 
 import numpy as np
