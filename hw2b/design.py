@@ -12,7 +12,8 @@ import dataclasses as dc
 import numpy as np
 from scipy.optimize import brentq
 
-from .closed_loop import ff_vector, optimal_ff, steady_state
+from .analysis import steady_state
+from .step4_feedforward import ff_vector, optimal_ff
 from .model import Params
 
 TEST_RATIOS = (0.7, 1.0, 1.4)

@@ -16,8 +16,8 @@ import numpy as np
 from scipy.linalg import solve_discrete_lyapunov
 from scipy.optimize import minimize, minimize_scalar
 
-from .kalman import KalmanFilter, steady_state_gain
-from .model import Params, kf_model, truth_model
+from ..kalman import KalmanFilter, steady_state_gain
+from ..model import Params, kf_model, truth_model
 
 
 def ff_vector(k_d: float = 0.0, k_ddot: float = 0.0) -> np.ndarray:

@@ -17,7 +17,11 @@ import matplotlib.transforms as mtrans
 import numpy as np
 from scipy.optimize import minimize_scalar
 
-from hw2b.closed_loop import ff_vector, optimal_ff, simulate, steady_state
+from hw2b.analysis import steady_state
+from hw2b.step2_autopilot import simulate_autopilot
+from hw2b.step3_kalman_uio import simulate_with_observer
+from hw2b.step4_feedforward import ff_vector, optimal_ff, simulate_feedforward
+from hw2b.step5_robustness import mismatch_frequencies
 from hw2b.design import design_qd, ff_harm_threshold, rudder_noise_sd, worst_rms
 from hw2b.kalman import observability_rank, steady_state_gain
 from hw2b.model import Params, c2d_zoh, dop_tf, kf_model, ship_ct
@@ -103,7 +107,7 @@ b_d, _ = dop_tf(Ad, Bd[:, 1:], c2)
 b_cl, a_cl = dop_tf(Ad - p.K * Bd[:, :1] @ c2, p.K * Bd[:, :1], c2)
 R.update(tf_b=b_u.tolist(), tf_a=a_u.tolist(), tf_bd=b_d.tolist(), tf_bcl=b_cl.tolist(), tf_acl=a_cl.tolist())
 
-sim = simulate(p, wW, T_end=80, noise=False, d_amp=0.0, r=1.0)
+sim = simulate_autopilot(p, wW, T_end=80, noise=False, d_amp=0.0, r=1.0)
 t = sim["t"]
 ideal = 1 - (1 + t / p.tau) * np.exp(-t / p.tau)
 R["step_max_dev"] = float(np.max(np.abs(sim["alpha"] - ideal)))
@@ -139,7 +143,7 @@ R["nofb_amp"] = {str(r): s0[r]["alpha"]["amp"] for r in s0}
 R["nofb_rms"] = {str(r): rms_ss(s0[r]) for r in s0}
 R["nofb_delta_amp"] = s0[1.0]["delta"]["amp"]
 
-sim2 = simulate(p, wW, T_end=300, seed=1)
+sim2 = simulate_autopilot(p, wW, T_end=300, seed=1)
 R["task2_sim_amp"] = float(np.max(np.abs(sim2["alpha"][sim2["t"] > 150])))
 
 fig = plt.figure(figsize=(W, 3.6))
@@ -177,7 +181,7 @@ R.update(obs_rank=int(observability_rank(A, Cm)), L=L.ravel().tolist(),
          kf_poles_abs=np.abs(kf_poles).tolist(),
          kf_tau=sorted(set(np.round(-p.Ts / np.log(np.abs(kf_poles)), 6).tolist()), reverse=True))
 
-sim3 = simulate(p, wW, T_end=3000, seed=3)    # long run: the d error is strongly correlated
+sim3 = simulate_with_observer(p, wW, T_end=3000, seed=3)    # long run: the d error is strongly correlated
 t3 = sim3["t"]
 m3 = t3 > 1000.0
 err = sim3["d"] - sim3["d_hat"]
@@ -211,7 +215,7 @@ NLAG, SEEDS, TC = 60, range(5), 3000.0
 def consistency(process_noise):
     rows = []
     for sd in SEEDS:
-        v = simulate(p, wW, T_end=TC, seed=100 + sd, process_noise=process_noise)
+        v = simulate_with_observer(p, wW, T_end=TC, seed=100 + sd, process_noise=process_noise)
         m = v["t"] > 1000.0
         rho = acf(v["innov"][m], NLAG)
         band = 1.96 / np.sqrt(m.sum())
@@ -366,9 +370,9 @@ ax[1].set(xlabel=r"rudder weight $\rho$", ylabel=r"$K_{ff}^*$",
 save(fig, "task4_gain")
 
 T4 = 800
-sims4 = {"no FF": simulate(p, wW, None, T_end=T4, seed=4),
-         rf"$K_{{ff}}^*={F_s[2]:.2f}$": simulate(p, wW, F_s, T_end=T4, seed=4),
-         rf"two-gain $[{F_v[2]:.2f},{F_v[3]:.2f}]$": simulate(p, wW, F_v, T_end=T4, seed=4)}
+sims4 = {"no FF": simulate_feedforward(p, wW, None, T_end=T4, seed=4),
+         rf"$K_{{ff}}^*={F_s[2]:.2f}$": simulate_feedforward(p, wW, F_s, T_end=T4, seed=4),
+         rf"two-gain $[{F_v[2]:.2f},{F_v[3]:.2f}]$": simulate_feedforward(p, wW, F_v, T_end=T4, seed=4)}
 R["sim4_rms"] = {k: rms(v["alpha"][v["t"] > T_SS]) for k, v in sims4.items()}
 R["sim4_rms_list"] = list(R["sim4_rms"].values())
 fig, ax = plt.subplots(2, 2, figsize=(W, 4.2), gridspec_kw=dict(hspace=0.6, wspace=0.3))
@@ -377,7 +381,7 @@ for i, (k, v) in enumerate(sims4.items()):
     if i:
         ax[0, 1].plot(v["t"], v["alpha"], color=C[i], lw=1.0)
     Fi = [None, F_s, F_v][i]
-    dn = v["delta"] - simulate(p, wW, Fi, T_end=T4, seed=4, noise=False)["delta"]
+    dn = v["delta"] - simulate_feedforward(p, wW, Fi, T_end=T4, seed=4, noise=False)["delta"]
     if i < 2:
         ax[1, 0].plot(v["t"], deg(dn), color=C[i], lw=0.9 if i else 1.2)
 ax[0, 0].set(xlim=(0, 300), xlabel="t [s]", ylabel=r"$\alpha$ [rad]", title="Heading, start-up")
@@ -400,9 +404,9 @@ TS5 = 900
 R["saturation"] = {}
 fig, ax = plt.subplots(2, 2, figsize=(W, 3.9), gridspec_kw=dict(hspace=0.7, wspace=0.32))
 for j, da in enumerate((1.0, 0.05)):
-    runs = {"no FF": simulate(p, wW, None, T_end=TS5, seed=6, d_amp=da, delta_limit=LIM),
-            r"FF $K_{ff}^*$": simulate(p, wW, F_s, T_end=TS5, seed=6, d_amp=da, delta_limit=LIM)}
-    lin = simulate(p, wW, F_s, T_end=TS5, seed=6, d_amp=da)
+    runs = {"no FF": simulate_feedforward(p, wW, None, T_end=TS5, seed=6, d_amp=da, delta_limit=LIM),
+            r"FF $K_{ff}^*$": simulate_feedforward(p, wW, F_s, T_end=TS5, seed=6, d_amp=da, delta_limit=LIM)}
+    lin = simulate_feedforward(p, wW, F_s, T_end=TS5, seed=6, d_amp=da)
     mm = runs["no FF"]["t"] > T_SS
     R["saturation"][str(da)] = dict(
         noff_sat=rms(runs["no FF"]["alpha"][mm]), ff_sat=rms(runs[r"FF $K_{ff}^*$"]["alpha"][mm]),
@@ -455,10 +459,7 @@ save(fig, "task5_freq")
 
 
 def robust_row(r, reading):
-    if reading == "a":
-        om_t, om_m = r * wW, None
-    else:
-        om_t, om_m = wW, r * wW
+    om_t, om_m = mismatch_frequencies(p, r, reading)
     a0 = steady_state(p, om_t, np.zeros(4), omega_model=om_m)
     a1 = steady_state(p, om_t, F_s, omega_model=om_m)
     a2 = steady_state(p, om_t, F_v, omega_model=om_m)
@@ -479,8 +480,8 @@ fig, ax = plt.subplots(2, 2, figsize=(W, 4.2), gridspec_kw=dict(hspace=0.85, wsp
 R["sim5"] = {}
 inn = {}
 for jcol, r in enumerate((0.7, 1.4)):
-    v0 = simulate(p, r * wW, None, T_end=T5, seed=5)
-    v1 = simulate(p, r * wW, F_s, T_end=T5, seed=5)
+    v0 = simulate_feedforward(p, r * wW, None, T_end=T5, seed=5)
+    v1 = simulate_feedforward(p, r * wW, F_s, T_end=T5, seed=5)
     mm = v1["t"] > T_SS
     R["sim5"][str(r)] = dict(no_ff=rms(v0["alpha"][mm]), ff=rms(v1["alpha"][mm]))
     ax[0, jcol].plot(v0["t"], v0["alpha"], color=GREY, lw=1.4, label="no FF")
@@ -497,7 +498,7 @@ fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="lower center", ncol=2, fo
 ax[1, 0].legend(loc="lower center", bbox_to_anchor=(1.12, 1.16), ncol=2, fontsize=7)
 save(fig, "task5_time")
 
-inn[1.0] = simulate(p, wW, F_s, T_end=T5, seed=5)["innov"][mm]
+inn[1.0] = simulate_feedforward(p, wW, F_s, T_end=T5, seed=5)["innov"][mm]
 fig, ax = plt.subplots(1, 1, figsize=(W * 0.7, 2.1))
 for i, r in enumerate(RATIOS):
     rr = acf(inn[r], 60)
