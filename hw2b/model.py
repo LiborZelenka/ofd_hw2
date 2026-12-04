@@ -61,6 +61,74 @@ def augmented_ct(p: Params, omega: float):
     Qc = np.diag([p.q_ship, p.q_d])
     return A, B, G, Qc
 
+def ship_dt(params) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    T = params.Ts
+    k1, k2, k3 = params.k1, params.k2, params.k3
+
+    exp_k1T = np.exp(-k1 * T)
+    one_minus_exp = 1.0 - exp_k1T
+
+    Phi = np.array([
+        [1.0, one_minus_exp / k1],
+        [0.0, exp_k1T],
+    ])
+
+    pos_factor = (T / k1) + (exp_k1T - 1.0) / (k1**2)
+    vel_factor = one_minus_exp / k1
+
+    B_d = np.array([
+        [k2 * pos_factor],
+        [k2 * vel_factor],
+    ])
+
+    E_d = np.array([
+        [k3 * pos_factor],
+        [k3 * vel_factor],
+    ])
+
+    return Phi, B_d, E_d
+
+def ship_dt_augmented(params, omega) -> tuple[np.ndarray, np.ndarray]:
+    k1, k2, k3 = params.k1, params.k2, params.k3
+    T = params.Ts
+
+    exp_k1T = np.exp(-k1 * T)
+    one_minus_exp = 1.0 - exp_k1T
+    sin_wT = np.sin(omega * T)
+    cos_wT = np.cos(omega * T)
+
+    w2 = omega**2
+    k1_2 = k1**2
+    denom = k1_2 + w2
+
+    phi_12 = one_minus_exp / k1
+    phi_22 = exp_k1T
+
+    common_num = k3 * (k1 * sin_wT - omega * cos_wT + omega * exp_k1T)
+    phi_13 = common_num / (omega * denom)
+    phi_24 = phi_13
+    phi_14 = (
+        k3 * (denom - k1_2 * cos_wT - k1 * omega * sin_wT - w2 * exp_k1T)
+        / (k1 * w2 * denom)
+    )
+    phi_23 = k3 * (k1 * cos_wT + omega * sin_wT - k1 * exp_k1T) / denom
+
+    Phi_aug = np.array([
+        [1.0, phi_12,   phi_13, phi_14],
+        [0.0, phi_22,   phi_23, phi_24],
+        [0.0,    0.0,   cos_wT, sin_wT / omega],
+        [0.0,    0.0, -omega * sin_wT, cos_wT],
+    ])
+
+    Bd_aug = np.array([
+        [(k2 / k1) * T + (k2 / k1_2) * (exp_k1T - 1.0)],
+        [(k2 / k1) * one_minus_exp],
+        [0.0],
+        [0.0],
+    ])
+
+    return Phi_aug, Bd_aug
+
 
 def c2d_zoh(A, B, Ts):
     n, m = B.shape
